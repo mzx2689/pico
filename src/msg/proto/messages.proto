@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package pb;
+
+message ImuSample {
+    sint32 ax = 1;
+    sint32 ay = 2;
+    sint32 az = 3;
+    sint32 gx = 4;
+    sint32 gy = 5;
+    sint32 gz = 6;
+    sint32 mx = 7;
+    sint32 my = 8;
+    sint32 mz = 9;
+    fixed32 timestamp_us = 10;
+}
+
+message VarintProbe {
+    sint32 value = 1;
+}
+
+message CmdSetParam {
+    uint32 param_id = 1;
+    oneof value {
+        uint32 u32_value = 2;
+        sint32 i32_value = 3;
+        float  f32_value = 4;
+    }
+}
+
+message CmdReboot {
+    fixed32 magic = 1;
+}
+
+message BlobBegin {
+    uint32 stream_id = 1;
+    uint32 total_len = 2;
+    uint32 part_count = 3;
+}
+
+message BlobChunk {
+    uint32 stream_id = 1;
+    uint32 idx = 2;
+    bytes  data = 3;
+}
+
+message BlobEnd {
+    uint32 stream_id = 1;
+    fixed32 crc32 = 2;
+}
+
+message Resp {
+    uint32 status = 1;
+    bytes  value = 2;
+}

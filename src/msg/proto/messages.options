@@ -1,0 +1,2 @@
+pb.BlobChunk.data    max_size:1024
+pb.Resp.value        max_size:16
