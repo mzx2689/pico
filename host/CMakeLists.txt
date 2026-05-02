@@ -19,3 +19,7 @@ enable_testing()
 add_executable(test_crc16 test_crc16.c unity.c)
 target_link_libraries(test_crc16 PRIVATE framing_lib)
 add_test(NAME test_crc16 COMMAND test_crc16)
+
+add_executable(test_cobs test_cobs.c unity.c)
+target_link_libraries(test_cobs PRIVATE framing_lib)
+add_test(NAME test_cobs COMMAND test_cobs)
