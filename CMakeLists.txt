@@ -30,17 +30,38 @@ project(pico_bench C CXX ASM)
 
 pico_sdk_init()
 
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/third_party/nanopb/extra)
+find_package(Nanopb REQUIRED)
+
+set(NANOPB_OPTIONS_DIR ${CMAKE_CURRENT_LIST_DIR}/src/msg/proto)
+nanopb_generate_cpp(
+    PROTO_SRCS PROTO_HDRS
+    RELPATH ${CMAKE_CURRENT_LIST_DIR}/src/msg/proto
+    ${CMAKE_CURRENT_LIST_DIR}/src/msg/proto/messages.proto
+)
+
+add_library(nanopb_runtime STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/third_party/nanopb/pb_common.c
+    ${CMAKE_CURRENT_LIST_DIR}/third_party/nanopb/pb_encode.c
+    ${CMAKE_CURRENT_LIST_DIR}/third_party/nanopb/pb_decode.c
+)
+target_include_directories(nanopb_runtime PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/third_party/nanopb
+)
+
 set(BENCH_SOURCES
     src/main.c
     src/port/hooks.c
     src/link/uart_link.c
     src/link/framing.c
     src/msg/custom/msg_custom.c
+    ${PROTO_SRCS}
 )
 
 set(BENCH_INCLUDE_DIRS
     src
     src/port
+    ${CMAKE_CURRENT_BINARY_DIR}
 )
 
 # ---- Single-core target ----
@@ -53,6 +74,7 @@ target_link_libraries(pico_bench_1core PRIVATE
     hardware_uart
     hardware_dma
     hardware_irq
+    nanopb_runtime
 )
 pico_enable_stdio_usb(pico_bench_1core 1)
 pico_enable_stdio_uart(pico_bench_1core 0)
@@ -68,6 +90,7 @@ target_link_libraries(pico_bench_2core PRIVATE
     hardware_uart
     hardware_dma
     hardware_irq
+    nanopb_runtime
 )
 pico_enable_stdio_usb(pico_bench_2core 1)
 pico_enable_stdio_uart(pico_bench_2core 0)
