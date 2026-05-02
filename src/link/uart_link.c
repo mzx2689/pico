@@ -6,7 +6,10 @@
 #include "FreeRTOS.h"
 #include "stream_buffer.h"
 #include "semphr.h"
+#include "task.h"
+#include "framing.h"
 #include <string.h>
+#include <stdbool.h>
 
 #define RX_STREAM_SIZE 1024
 #define TX_BUF_SIZE     512
@@ -113,4 +116,42 @@ size_t uart_link_recv(uart_link_t *link, uint8_t *buf, size_t cap, TickType_t ti
 
 void uart_link_get_stats(uart_link_t *link, uart_link_stats_t *out) {
     *out = link->stats;
+}
+
+#define FRAME_RX_BUF 1600
+
+int uart_link_send_frame(uart_link_t *link, const frame_header_t *h,
+                         const uint8_t *payload, size_t payload_len) {
+    static uint8_t framed[FRAMING_MAX_FRAME];
+    int n = framing_encode(h, payload, payload_len, framed, sizeof framed);
+    if (n < 0) return -1;
+    return (uart_link_send(link, framed, (size_t)n) == (size_t)n) ? 0 : -1;
+}
+
+int uart_link_recv_frame(uart_link_t *link, frame_header_t *h_out,
+                         uint8_t *payload_out, size_t payload_cap,
+                         TickType_t timeout) {
+    static uint8_t rx[FRAME_RX_BUF];
+    size_t collected = 0;
+    bool seen_nonzero = false;
+
+    /* Skip leading 0x00 bytes; collect bytes until we see a 0x00 after data. */
+    TickType_t deadline = xTaskGetTickCount() + timeout;
+    for (;;) {
+        TickType_t now = xTaskGetTickCount();
+        TickType_t remaining = (deadline > now) ? (deadline - now) : 0;
+        uint8_t b;
+        if (xStreamBufferReceive(link->rx_stream, &b, 1, remaining) != 1) return -3;
+        if (!seen_nonzero) {
+            if (b == 0) continue;
+            seen_nonzero = true;
+            if (collected < FRAME_RX_BUF) rx[collected++] = b;
+            continue;
+        }
+        if (b == 0) {
+            return framing_decode(rx, collected, h_out, payload_out, payload_cap);
+        }
+        if (collected < FRAME_RX_BUF) rx[collected++] = b;
+        else return -2;
+    }
 }
