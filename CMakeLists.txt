@@ -35,6 +35,7 @@ set(BENCH_SOURCES
     src/port/hooks.c
     src/link/uart_link.c
     src/link/framing.c
+    src/msg/custom/msg_custom.c
 )
 
 set(BENCH_INCLUDE_DIRS
