@@ -1,0 +1,35 @@
+#ifndef UART_LINK_H
+#define UART_LINK_H
+
+#include <stdint.h>
+#include <stddef.h>
+#include "FreeRTOS.h"
+#include "stream_buffer.h"
+
+typedef enum {
+    UART_LINK_0 = 0,
+    UART_LINK_1 = 1,
+    UART_LINK_COUNT = 2,
+} uart_link_id_t;
+
+typedef struct uart_link uart_link_t;
+
+void uart_link_init_all(uint32_t baud);
+
+uart_link_t *uart_link_get(uart_link_id_t id);
+
+/* Blocking send. Returns bytes written (== len on success). */
+size_t uart_link_send(uart_link_t *link, const uint8_t *data, size_t len);
+
+/* Blocking receive of up to `cap` bytes, with timeout. Returns bytes read. */
+size_t uart_link_recv(uart_link_t *link, uint8_t *buf, size_t cap, TickType_t timeout);
+
+typedef struct {
+    uint32_t bytes_tx;
+    uint32_t bytes_rx;
+    uint32_t rx_overruns;
+} uart_link_stats_t;
+
+void uart_link_get_stats(uart_link_t *link, uart_link_stats_t *out);
+
+#endif
