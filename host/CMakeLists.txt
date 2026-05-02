@@ -30,3 +30,37 @@ target_include_directories(msg_custom_lib PUBLIC ../src/msg/custom)
 add_executable(test_msg_custom test_msg_custom.c unity.c)
 target_link_libraries(test_msg_custom PRIVATE msg_custom_lib)
 add_test(NAME test_msg_custom COMMAND test_msg_custom)
+
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/../third_party/nanopb/extra)
+find_package(Nanopb REQUIRED)
+
+set(NANOPB_OPTIONS_DIR ${CMAKE_CURRENT_LIST_DIR}/../src/msg/proto)
+nanopb_generate_cpp(
+    HOST_PROTO_SRCS HOST_PROTO_HDRS
+    RELPATH ${CMAKE_CURRENT_LIST_DIR}/../src/msg/proto
+    ${CMAKE_CURRENT_LIST_DIR}/../src/msg/proto/messages.proto
+)
+
+add_library(nanopb_host STATIC
+    ../third_party/nanopb/pb_common.c
+    ../third_party/nanopb/pb_encode.c
+    ../third_party/nanopb/pb_decode.c
+    ${HOST_PROTO_SRCS}
+)
+target_include_directories(nanopb_host PUBLIC
+    ../third_party/nanopb
+    ${CMAKE_CURRENT_BINARY_DIR}
+)
+
+add_library(msg_proto_lib STATIC
+    ../src/msg/proto/msg_proto.c
+)
+target_include_directories(msg_proto_lib PUBLIC
+    ../src
+    ${CMAKE_CURRENT_BINARY_DIR}
+)
+target_link_libraries(msg_proto_lib PUBLIC nanopb_host)
+
+add_executable(test_msg_proto test_msg_proto.c unity.c)
+target_link_libraries(test_msg_proto PRIVATE msg_proto_lib msg_custom_lib)
+add_test(NAME test_msg_proto COMMAND test_msg_proto)
