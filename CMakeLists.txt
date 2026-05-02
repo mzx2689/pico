@@ -17,18 +17,47 @@ cmake_minimum_required(VERSION 3.27)
 set(PICO_BOARD "pico2")
 set(PICO_PLATFORM "rp2350")
 
-# initialize the SDK based on PICO_SDK_PATH
-# note: this must happen before project()
+# FreeRTOS path: prefer vendored submodule
+set(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeRTOS-Kernel)
+set(FREERTOS_CONFIG_FILE_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/src/port CACHE STRING "")
+
 include(pico_sdk_import.cmake)
+include(FreeRTOS_Kernel_import.cmake)
 
-project(pico C CXX ASM)
+project(pico_bench C CXX ASM)
 
-# initialize the Raspberry Pi Pico SDK
 pico_sdk_init()
 
-add_executable(
-    pico
+set(BENCH_SOURCES
     src/main.c
+    src/port/hooks.c
 )
-target_link_libraries(pico pico_stdlib)
-pico_add_extra_outputs(pico)
+
+set(BENCH_INCLUDE_DIRS
+    src
+    src/port
+)
+
+# ---- Single-core target ----
+add_executable(pico_bench_1core ${BENCH_SOURCES})
+target_include_directories(pico_bench_1core PRIVATE ${BENCH_INCLUDE_DIRS})
+target_compile_definitions(pico_bench_1core PRIVATE configNUMBER_OF_CORES=1)
+target_link_libraries(pico_bench_1core PRIVATE
+    pico_stdlib
+    FreeRTOS-Kernel-Static
+)
+pico_enable_stdio_usb(pico_bench_1core 1)
+pico_enable_stdio_uart(pico_bench_1core 0)
+pico_add_extra_outputs(pico_bench_1core)
+
+# ---- Dual-core (SMP) target ----
+add_executable(pico_bench_2core ${BENCH_SOURCES})
+target_include_directories(pico_bench_2core PRIVATE ${BENCH_INCLUDE_DIRS})
+target_compile_definitions(pico_bench_2core PRIVATE configNUMBER_OF_CORES=2)
+target_link_libraries(pico_bench_2core PRIVATE
+    pico_stdlib
+    FreeRTOS-Kernel-Static
+)
+pico_enable_stdio_usb(pico_bench_2core 1)
+pico_enable_stdio_uart(pico_bench_2core 0)
+pico_add_extra_outputs(pico_bench_2core)

@@ -1,6 +1,8 @@
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
+#define configASSERT(x) if (!(x)) { __asm volatile ("bkpt #0"); for (;;); }
+
 #define configUSE_PREEMPTION                    1
 #define configUSE_TIME_SLICING                  1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION 0
@@ -18,6 +20,9 @@
 #define configUSE_COUNTING_SEMAPHORES           1
 #define configQUEUE_REGISTRY_SIZE               8
 #define configUSE_QUEUE_SETS                    0
+#define configUSE_EVENT_GROUPS                  1
+#define configUSE_STREAM_BUFFERS                1
+#define configKERNEL_PROVIDED_STATIC_MEMORY     1
 #define configENABLE_BACKWARD_COMPATIBILITY     0
 #define configNUM_THREAD_LOCAL_STORAGE_POINTERS 0
 #define configSTACK_DEPTH_TYPE                  uint32_t
@@ -52,14 +57,25 @@
 #define INCLUDE_xTaskGetCurrentTaskHandle       1
 #define INCLUDE_uxTaskGetStackHighWaterMark     1
 #define INCLUDE_xQueueGetMutexHolder            1
+#define INCLUDE_xTimerPendFunctionCall          1
+
+/* RP2350 ARM NTZ port requirements */
+#define configENABLE_MPU                        0
+#define configENABLE_TRUSTZONE                  0
+#define configENABLE_FPU                        1
+#define configRUN_FREERTOS_SECURE_ONLY          1
 
 /* SMP scheduling — overridden per-target via -DconfigNUMBER_OF_CORES=1 */
 #ifndef configNUMBER_OF_CORES
 #define configNUMBER_OF_CORES                   2
 #endif
 #define configTICK_CORE                         0
+
+#if configNUMBER_OF_CORES > 1
 #define configRUN_MULTIPLE_PRIORITIES           1
 #define configUSE_CORE_AFFINITY                 1
+#define configUSE_PASSIVE_IDLE_HOOK             1
+#endif
 
 #define configKERNEL_INTERRUPT_PRIORITY         (255)
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY    (16 << 4)
