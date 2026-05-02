@@ -57,6 +57,7 @@ set(BENCH_SOURCES
     src/msg/custom/msg_custom.c
     src/msg/proto/msg_proto.c
     src/msg/msg_dispatch.c
+    src/bench/bench_timing.c
     ${PROTO_SRCS}
 )
 
