@@ -84,6 +84,8 @@ static void link_init_one(uart_link_t *link, uart_inst_t *u, uint tx_pin, uint r
 }
 
 void uart_link_init_all(uint32_t baud) {
+    dma_channel_claim(0);
+    dma_channel_claim(1);
     irq_set_exclusive_handler(DMA_IRQ_0, dma_irq_handler);
     irq_set_enabled(DMA_IRQ_0, true);
     link_init_one(&g_links[0], uart0, 0, 1, UART0_IRQ, 0, baud);
@@ -91,6 +93,7 @@ void uart_link_init_all(uint32_t baud) {
 }
 
 uart_link_t *uart_link_get(uart_link_id_t id) {
+    configASSERT(id < UART_LINK_COUNT);
     return &g_links[id];
 }
 

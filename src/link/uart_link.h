@@ -18,7 +18,9 @@ void uart_link_init_all(uint32_t baud);
 
 uart_link_t *uart_link_get(uart_link_id_t id);
 
-/* Blocking send. Returns bytes written (== len on success). */
+/* Async send: copies into TX buffer and kicks DMA, returning before bytes hit the wire.
+ * Blocks only if a previous TX on this link is still in flight (back-pressure).
+ * Single-producer per link: callers MUST serialize multi-task access to the same link. */
 size_t uart_link_send(uart_link_t *link, const uint8_t *data, size_t len);
 
 /* Blocking receive of up to `cap` bytes, with timeout. Returns bytes read. */
