@@ -1,37 +1,34 @@
+#include "FreeRTOS.h"
+#include "task.h"
 #include "pico/stdlib.h"
-
-#ifndef LED_DELAY_MS
-#define LED_DELAY_MS 1000
-#endif
+#include <stdio.h>
 
 #ifndef PICO_DEFAULT_LED_PIN
-#warning blink_simple example requires a board with a regular LED
+#error "This board has no default LED pin"
 #endif
 
-// Initialize the GPIO for the LED
-void pico_led_init(void) {
-#ifdef PICO_DEFAULT_LED_PIN
-    // A device like Pico that uses a GPIO for the LED will define PICO_DEFAULT_LED_PIN
-    // so we can use normal GPIO functionality to turn the led on and off
+static StaticTask_t blink_tcb;
+static StackType_t  blink_stack[configMINIMAL_STACK_SIZE];
+
+static void blink_task(void *arg) {
+    (void)arg;
     gpio_init(PICO_DEFAULT_LED_PIN);
     gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
-#endif
-}
-
-// Turn the LED on or off
-void pico_set_led(bool led_on) {
-#if defined(PICO_DEFAULT_LED_PIN)
-    // Just set the GPIO on or off
-    gpio_put(PICO_DEFAULT_LED_PIN, led_on);
-#endif
-}
-
-int main() {
-    pico_led_init();
-    while (true) {
-        pico_set_led(true);
-        sleep_ms(LED_DELAY_MS);
-        pico_set_led(false);
-        sleep_ms(LED_DELAY_MS);
+    for (;;) {
+        gpio_put(PICO_DEFAULT_LED_PIN, 1);
+        vTaskDelay(pdMS_TO_TICKS(250));
+        gpio_put(PICO_DEFAULT_LED_PIN, 0);
+        vTaskDelay(pdMS_TO_TICKS(250));
+        printf("blink @ core=%u tick=%u\n",
+               (unsigned)portGET_CORE_ID(),
+               (unsigned)xTaskGetTickCount());
     }
+}
+
+int main(void) {
+    stdio_init_all();
+    xTaskCreateStatic(blink_task, "blink", configMINIMAL_STACK_SIZE,
+                      NULL, 2, blink_stack, &blink_tcb);
+    vTaskStartScheduler();
+    for (;;) { }
 }
