@@ -23,3 +23,10 @@ add_test(NAME test_crc16 COMMAND test_crc16)
 add_executable(test_cobs test_cobs.c unity.c)
 target_link_libraries(test_cobs PRIVATE framing_lib)
 add_test(NAME test_cobs COMMAND test_cobs)
+
+add_library(msg_custom_lib STATIC ../src/msg/custom/msg_custom.c)
+target_include_directories(msg_custom_lib PUBLIC ../src/msg/custom)
+
+add_executable(test_msg_custom test_msg_custom.c unity.c)
+target_link_libraries(test_msg_custom PRIVATE msg_custom_lib)
+add_test(NAME test_msg_custom COMMAND test_msg_custom)
