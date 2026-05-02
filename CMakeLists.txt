@@ -34,6 +34,7 @@ set(BENCH_SOURCES
     src/main.c
     src/port/hooks.c
     src/link/uart_link.c
+    src/link/framing.c
 )
 
 set(BENCH_INCLUDE_DIRS
