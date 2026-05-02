@@ -56,6 +56,7 @@ set(BENCH_SOURCES
     src/link/framing.c
     src/msg/custom/msg_custom.c
     src/msg/proto/msg_proto.c
+    src/msg/msg_dispatch.c
     ${PROTO_SRCS}
 )
 
