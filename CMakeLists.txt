@@ -31,6 +31,7 @@ pico_sdk_init()
 set(BENCH_SOURCES
     src/main.c
     src/port/hooks.c
+    src/link/uart_link.c
 )
 
 set(BENCH_INCLUDE_DIRS
@@ -45,6 +46,9 @@ target_compile_definitions(pico_bench_1core PRIVATE configNUMBER_OF_CORES=1)
 target_link_libraries(pico_bench_1core PRIVATE
     pico_stdlib
     FreeRTOS-Kernel-Static
+    hardware_uart
+    hardware_dma
+    hardware_irq
 )
 pico_enable_stdio_usb(pico_bench_1core 1)
 pico_enable_stdio_uart(pico_bench_1core 0)
@@ -57,6 +61,9 @@ target_compile_definitions(pico_bench_2core PRIVATE configNUMBER_OF_CORES=2)
 target_link_libraries(pico_bench_2core PRIVATE
     pico_stdlib
     FreeRTOS-Kernel-Static
+    hardware_uart
+    hardware_dma
+    hardware_irq
 )
 pico_enable_stdio_usb(pico_bench_2core 1)
 pico_enable_stdio_uart(pico_bench_2core 0)
