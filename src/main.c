@@ -1,64 +1,60 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "pico/stdlib.h"
-#include "link/uart_link.h"
+#include "bench/bench_timing.h"
+#include "bench/bench_micro.h"
+#include "msg/custom/msg_custom.h"
+#include "msg/proto/msg_proto.h"
+#include "messages.pb.h"
 #include <stdio.h>
 #include <string.h>
 
-#ifndef PICO_DEFAULT_LED_PIN
-#error "This board has no default LED pin"
-#endif
+static StaticTask_t bench_tcb;
+static StackType_t  bench_stack[2048];
 
-static StaticTask_t blink_tcb;   static StackType_t blink_stack[configMINIMAL_STACK_SIZE];
-static StaticTask_t smoke_tcb;   static StackType_t smoke_stack[1024];
+#define BUILD_TAG (configNUMBER_OF_CORES == 1 ? "pico_bench_1core" : "pico_bench_2core")
 
-static void blink_task(void *arg) {
+static void bench_task(void *arg) {
     (void)arg;
-    gpio_init(PICO_DEFAULT_LED_PIN);
-    gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
-    for (;;) {
-        gpio_put(PICO_DEFAULT_LED_PIN, 1);
-        vTaskDelay(pdMS_TO_TICKS(500));
-        gpio_put(PICO_DEFAULT_LED_PIN, 0);
-        vTaskDelay(pdMS_TO_TICKS(500));
+    vTaskDelay(pdMS_TO_TICKS(2000)); /* USB CDC enumeration */
+    bench_timing_init();
+    printf("# build=%s cores=%u\n", BUILD_TAG, (unsigned)configNUMBER_OF_CORES);
+    bench_micro_print_header();
+
+    /* IMU_SAMPLE — both formats */
+    msg_imu_sample_t imu_c = {.ax=100,.ay=-200,.az=300,.gx=-1,.gy=2,.gz=-3,
+                              .mx=4,.my=-5,.mz=6,.timestamp_us=0x12345678};
+    msg_imu_sample_t imu_c_scratch;
+    bench_micro_run_one(MSG_FORMAT_CUSTOM, MSG_TYPE_IMU_SAMPLE, &imu_c, &imu_c_scratch, "-", 1000);
+
+    pb_ImuSample imu_p = pb_ImuSample_init_zero;
+    imu_p.ax = 100; imu_p.ay = -200; imu_p.az = 300;
+    imu_p.gx = -1;  imu_p.gy = 2;    imu_p.gz = -3;
+    imu_p.mx = 4;   imu_p.my = -5;   imu_p.mz = 6;
+    imu_p.timestamp_us = 0x12345678;
+    pb_ImuSample imu_p_scratch;
+    bench_micro_run_one(MSG_FORMAT_PROTO, MSG_TYPE_IMU_SAMPLE, &imu_p, &imu_p_scratch, "-", 1000);
+
+    /* VARINT_PROBE — sweep four values for both formats */
+    int32_t sweep[] = { 0, 127, 16384, 0x7FFFFFFF };
+    const char *labels[] = { "0", "127", "16384", "INT32_MAX" };
+    for (int i = 0; i < 4; i++) {
+        msg_varint_probe_t v_c = {.value = sweep[i]};
+        msg_varint_probe_t v_c_s;
+        bench_micro_run_one(MSG_FORMAT_CUSTOM, MSG_TYPE_VARINT_PROBE, &v_c, &v_c_s, labels[i], 1000);
+
+        pb_VarintProbe v_p = {.value = sweep[i]};
+        pb_VarintProbe v_p_s;
+        bench_micro_run_one(MSG_FORMAT_PROTO, MSG_TYPE_VARINT_PROBE, &v_p, &v_p_s, labels[i], 1000);
     }
-}
 
-static void smoke_task(void *arg) {
-    (void)arg;
-    vTaskDelay(pdMS_TO_TICKS(2000)); /* let USB CDC enumerate */
-    printf("UART smoke test starting\n");
-    uart_link_init_all(115200);
-
-    uart_link_t *a = uart_link_get(UART_LINK_0);
-    uart_link_t *b = uart_link_get(UART_LINK_1);
-
-    const char msg[] = "PING-A-TO-B";
-    uart_link_send(a, (const uint8_t *)msg, sizeof msg - 1);
-
-    uint8_t buf[32] = {0};
-    size_t got = uart_link_recv(b, buf, sizeof buf - 1, pdMS_TO_TICKS(500));
-    printf("UART1 received %u bytes: '%.*s'\n", (unsigned)got, (int)got, buf);
-
-    const char msg2[] = "PONG-B-TO-A";
-    uart_link_send(b, (const uint8_t *)msg2, sizeof msg2 - 1);
-    memset(buf, 0, sizeof buf);
-    got = uart_link_recv(a, buf, sizeof buf - 1, pdMS_TO_TICKS(500));
-    printf("UART0 received %u bytes: '%.*s'\n", (unsigned)got, (int)got, buf);
-
-    uart_link_stats_t sa, sb;
-    uart_link_get_stats(a, &sa);
-    uart_link_get_stats(b, &sb);
-    printf("UART0 tx=%u rx=%u over=%u\n", (unsigned)sa.bytes_tx, (unsigned)sa.bytes_rx, (unsigned)sa.rx_overruns);
-    printf("UART1 tx=%u rx=%u over=%u\n", (unsigned)sb.bytes_tx, (unsigned)sb.bytes_rx, (unsigned)sb.rx_overruns);
-    printf("SELFCHECK %s\n", (sa.bytes_rx == 11 && sb.bytes_rx == 11) ? "OK" : "FAIL");
+    printf("MICRO DONE\n");
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
 int main(void) {
     stdio_init_all();
-    xTaskCreateStatic(blink_task, "blink", configMINIMAL_STACK_SIZE, NULL, 2, blink_stack, &blink_tcb);
-    xTaskCreateStatic(smoke_task, "smoke", 1024, NULL, 3, smoke_stack, &smoke_tcb);
+    xTaskCreateStatic(bench_task, "bench", 2048, NULL, 4, bench_stack, &bench_tcb);
     vTaskStartScheduler();
     for (;;) { }
 }
